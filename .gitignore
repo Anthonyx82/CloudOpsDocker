@@ -1,0 +1,5 @@
+# datos reales y secretos — nunca subir al repo
+.env
+db/
+html/
+data/
