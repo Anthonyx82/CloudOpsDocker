@@ -62,11 +62,6 @@ services:
       - "traefik.http.routers.nextcloud.entrypoints=websecure"
       - "traefik.http.routers.nextcloud.tls.certresolver=myresolver"
       - "traefik.http.services.nextcloud.loadbalancer.server.port=80"
-      # Redirección de .well-known para CalDAV/CardDAV (recomendación oficial de Nextcloud)
-      - "traefik.http.routers.nextcloud.middlewares=nextcloud-dav"
-      - "traefik.http.middlewares.nextcloud-dav.redirectregex.regex=https://(.*)/.well-known/(card|cal)dav"
-      - "traefik.http.middlewares.nextcloud-dav.redirectregex.replacement=https://$${1}/remote.php/dav/"
-      - "traefik.http.middlewares.nextcloud-dav.redirectregex.permanent=true"
 
 networks:
   web:
