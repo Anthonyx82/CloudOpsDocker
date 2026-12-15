@@ -58,6 +58,7 @@ services:
       - nextcloud-internal
     labels:
       - "traefik.enable=true"
+      - "traefik.docker.network=web"
       - "traefik.http.routers.nextcloud.rule=Host(`${DRIVE_DOMAIN:-drive.web82.es}`)"
       - "traefik.http.routers.nextcloud.entrypoints=websecure"
       - "traefik.http.routers.nextcloud.tls.certresolver=myresolver"
