@@ -1,4 +1,4 @@
-# nextcloud-drive — tu propio «Google Drive» autoalojado
+# CloudOpsDocker — tu propio «Google Drive» autoalojado
 
 [Nextcloud](https://nextcloud.com) con **Traefik** como proxy inverso (HTTPS automático), **servidor SMTP propio**
 para recuperar contraseñas y avisar de altas, **registro con aprobación** limitado a los dominios que tú quieras y
@@ -40,7 +40,7 @@ Correo saliente: nextcloud-app ──► servidor SMTP (587, STARTTLS)
 - Docker con compose v2.
 - Un **Traefik** en una red Docker externa llamada `web`, con un *certresolver* llamado `myresolver`
   (por ejemplo [BlackOpsDocker](https://github.com/Anthonyx82/BlackOpsDocker)).
-- Un **servidor SMTP** con un buzón para enviar (por ejemplo [web82-mail-server](https://github.com/Anthonyx82/web82-mail-server),
+- Un **servidor SMTP** con un buzón para enviar (por ejemplo [MailOpsDocker](https://github.com/Anthonyx82/MailOpsDocker),
   basado en docker-mailserver). Sin SMTP no hay recuperación de contraseña ni avisos de registro.
 - Opcional: un servidor de archivos con NFS (ver más abajo).
 
@@ -181,3 +181,11 @@ El servidor de reserva monta el mismo NFS, así que ve exactamente los mismos ar
 ## Licencia
 
 MIT.
+
+## Más repos de la familia OpsDocker
+
+- [BlackOpsDocker](https://github.com/Anthonyx82/BlackOpsDocker): proxy inverso Traefik y monitorización.
+- [MineOpsDocker](https://github.com/Anthonyx82/MineOpsDocker): Minecraft con Velocity, Pterodactyl y Dynmap.
+- [CloudOpsDocker](https://github.com/Anthonyx82/CloudOpsDocker): tu propio «Google Drive» con Nextcloud.
+- [MailOpsDocker](https://github.com/Anthonyx82/MailOpsDocker): servidor de correo con docker-mailserver.
+- [VoidOpsDocker](https://github.com/Anthonyx82/VoidOpsDocker): bloqueo de anuncios en toda la red con AdGuard Home.
