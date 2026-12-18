@@ -1,0 +1,16 @@
+#!/bin/bash
+# scripts/nextcloud-db-dump — vuelca la base de datos de Nextcloud a un fichero dentro de NEXTCLOUD_DIR para que la
+# réplica (rsync, etc.) lo lleve al servidor de reserva sin copiar los ficheros crudos de MariaDB, que en caliente
+# pueden corromperse. Idempotente; pensado para cron (cada 30 min):
+#   */30 * * * * root /usr/local/sbin/nextcloud-db-dump >/dev/null 2>&1
+set -u
+NEXTCLOUD_DIR="${NEXTCLOUD_DIR:-/mnt/raid0/nextcloud-drive}"
+OUT="$NEXTCLOUD_DIR/db-dump.sql.gz"
+TMP="$OUT.tmp"
+docker exec nextcloud-db sh -c 'exec mariadb-dump --single-transaction --quick -unextcloud -p"$MYSQL_PASSWORD" nextcloud' 2>/dev/null | gzip > "$TMP"
+# solo reemplaza el volcado bueno si el nuevo es un gzip válido y no está vacío
+if gzip -t "$TMP" 2>/dev/null && [ "$(zcat "$TMP" | wc -l)" -gt 10 ]; then
+  mv -f "$TMP" "$OUT"; chmod 600 "$OUT"; echo "volcado OK: $(du -h "$OUT" | cut -f1)"
+else
+  rm -f "$TMP"; echo "FALLO: volcado incompleto, me quedo con el anterior"; exit 1
+fi

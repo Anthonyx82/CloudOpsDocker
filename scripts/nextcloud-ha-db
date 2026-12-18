@@ -1,0 +1,22 @@
+#!/bin/bash
+# scripts/nextcloud-ha-db — en el servidor de RESERVA, al tomar el relevo: arranca solo MariaDB, importa el volcado
+# replicado (db-dump.sql.gz) y la deja lista. Después se levanta el resto del stack con `docker compose up -d`.
+# El directorio `db/` crudo replicado no se usa: se parte de una base limpia y se carga el volcado consistente.
+set -u
+NEXTCLOUD_DIR="${NEXTCLOUD_DIR:-/mnt/raid0/nextcloud-drive}"
+DUMP="$NEXTCLOUD_DIR/db-dump.sql.gz"
+LOG(){ echo "$(date +%H:%M:%S) nextcloud-ha-db: $*"; }
+[ -f "$DUMP" ] || { LOG "no hay volcado ($DUMP); no toco la base de datos"; exit 1; }
+[ -f "$NEXTCLOUD_DIR/.env" ] || { LOG "falta $NEXTCLOUD_DIR/.env"; exit 1; }
+set -a; . "$NEXTCLOUD_DIR/.env"; set +a
+cd "$NEXTCLOUD_DIR" || exit 1
+docker compose -p nextcloud-drive up -d nextcloud-db
+for i in $(seq 1 30); do   # espera a que acepte conexiones
+  docker exec nextcloud-db sh -c 'mariadb -unextcloud -p"$MYSQL_PASSWORD" -e "SELECT 1" nextcloud' >/dev/null 2>&1 && break
+  sleep 2
+done
+if zcat "$DUMP" | docker exec -i nextcloud-db sh -c 'exec mariadb -unextcloud -p"$MYSQL_PASSWORD" nextcloud'; then
+  LOG "volcado importado OK"
+else
+  LOG "FALLO al importar el volcado"; exit 1
+fi

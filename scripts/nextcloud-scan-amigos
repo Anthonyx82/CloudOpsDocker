@@ -1,0 +1,15 @@
+#!/bin/bash
+# scripts/nextcloud-scan-amigos — reescanea los archivos de los usuarios del grupo "amigos" y del grupo admin.
+# Nextcloud cachea cada almacenamiento externo por usuario: lo que sube un usuario (o llega por NFS) no aparece solo
+# en la vista de otro. Con este reescaneo (cron cada 5 min) la carpeta de un amigo se ve igual desde su cuenta y desde la del admin.
+#   */5 * * * * root /usr/local/sbin/nextcloud-scan-amigos >/dev/null 2>&1
+# Solo actúa si el contenedor nextcloud-app corre en este equipo.
+set -u
+docker ps --format '{{.Names}}' 2>/dev/null | grep -qx nextcloud-app || exit 0
+OCC="docker exec -u www-data nextcloud-app php occ"
+USERS=$($OCC group:list --output=json 2>/dev/null \
+  | python3 -c "import json,sys; d=json.load(sys.stdin); print('\n'.join(set(d.get('amigos',[])+d.get('admin',[]))))" 2>/dev/null)
+for u in $USERS; do
+  case "$u" in *[!a-zA-Z0-9._@-]*) continue;; esac
+  $OCC files:scan "$u" >/dev/null 2>&1
+done

@@ -1,0 +1,19 @@
+#!/bin/bash
+# scripts/nextcloud-mkuserdirs — crea, en el disco del servidor de archivos (montado por NFS), la carpeta de cada
+# miembro del grupo "amigos" que todavía no la tenga: $BASE/<usuario>, con el dueño del NFS (all_squash).
+# Es lo que necesita el almacenamiento externo «Mis archivos» (datadir=…/usuarios/$user): Nextcloud no crea la carpeta.
+# Idempotente; pensado para cron (cada 5 min):
+#   */5 * * * * root /usr/local/sbin/nextcloud-mkuserdirs >/dev/null 2>&1
+set -u
+BASE="${BASE:-/mnt/nfs-server_backup/usuarios}"
+OWNER="${OWNER:-1000:1000}"
+export GROUP="${GROUP:-amigos}"
+mountpoint -q "$(dirname "$BASE")" || { echo "NFS no montado; no hago nada"; exit 0; }
+docker ps --format '{{.Names}}' | grep -qx nextcloud-app || exit 0     # solo si el Drive corre en este equipo
+USERS=$(docker exec -u www-data nextcloud-app php occ group:list --output=json 2>/dev/null \
+  | python3 -c "import json,sys,os; d=json.load(sys.stdin); print('\n'.join(d.get(os.environ.get('GROUP','amigos'),[])))" 2>/dev/null)
+for u in $USERS; do
+  case "$u" in *[!a-zA-Z0-9._-]*) echo "nombre raro, lo salto: $u"; continue;; esac    # evita rutas raras
+  d="$BASE/$u"
+  [ -d "$d" ] || { mkdir -p "$d" && chown "$OWNER" "$d" && echo "creada la carpeta de $u"; }
+done

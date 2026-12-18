@@ -1,0 +1,7 @@
+# /etc/exports en el servidor de archivos — ejemplo
+# Exporta las carpetas SOLO a las IP de los servidores que montan el Drive (principal y reserva).
+# all_squash + anonuid/anongid: toda escritura remota se guarda como ese usuario normal, sin root remoto.
+# sync: más lento pero seguro con datos importantes.
+/mnt/Server_backup     192.168.1.130(rw,sync,all_squash,anonuid=1000,anongid=1000,no_subtree_check) 192.168.1.133(rw,sync,all_squash,anonuid=1000,anongid=1000,no_subtree_check)
+/mnt/Minecraft_backup  192.168.1.130(rw,sync,all_squash,anonuid=1000,anongid=1000,no_subtree_check) 192.168.1.133(rw,sync,all_squash,anonuid=1000,anongid=1000,no_subtree_check)
+# después:  sudo exportfs -ra && sudo systemctl enable --now nfs-kernel-server
