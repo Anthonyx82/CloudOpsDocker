@@ -1,0 +1,10 @@
+#!/bin/bash
+# scripts/nextcloud-cron — ejecuta las tareas de fondo de Nextcloud desde el cron del sistema (recomendado por Nextcloud).
+# Con el modo por defecto (AJAX) solo corren cuando alguien navega por la web; entre ellas está la limpieza de subidas
+# troceadas a medias, que si no se ejecuta deja GB de restos en `data/<usuario>/uploads`.
+#   occ background:cron                                  (una vez)
+#   */5 * * * * root /usr/local/sbin/nextcloud-cron >/dev/null 2>&1
+set -u
+exec 9>/run/nextcloud-cron.lock; flock -n 9 || exit 0
+docker ps --format '{{.Names}}' 2>/dev/null | grep -qx nextcloud-app || exit 0
+docker exec -u www-data nextcloud-app php -f /var/www/html/cron.php

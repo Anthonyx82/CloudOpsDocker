@@ -1,15 +1,21 @@
 #!/bin/bash
-# scripts/nextcloud-scan-amigos — reescanea los archivos de los usuarios del grupo "amigos" y del grupo admin.
-# Nextcloud cachea cada almacenamiento externo por usuario: lo que sube un usuario (o llega por NFS) no aparece solo
-# en la vista de otro. Con este reescaneo (cron cada 5 min) la carpeta de un amigo se ve igual desde su cuenta y desde la del admin.
+# scripts/nextcloud-scan-amigos — reescanea SOLO las carpetas por usuario, para que lo que sube un usuario (o llega por NFS)
+# aparezca también en la vista del otro: la de cada miembro de "amigos" ("Mis archivos") y la del administrador
+# (Server_backup/usuarios). Nextcloud cachea cada almacenamiento externo por usuario.
 #   */5 * * * * root /usr/local/sbin/nextcloud-scan-amigos >/dev/null 2>&1
-# Solo actúa si el contenedor nextcloud-app corre en este equipo.
+# - NO reescanea todo el almacenamiento del administrador: con cientos de GB por NFS tardaría minutos y llenaría la base de datos.
+# - flock: si el escaneo anterior sigue en marcha, este se salta (no se acumulan).
+# - Solo actúa si el contenedor nextcloud-app corre en este equipo.
 set -u
+LOCK=/run/nextcloud-scan.lock
+exec 9>"$LOCK"; flock -n 9 || exit 0
 docker ps --format '{{.Names}}' 2>/dev/null | grep -qx nextcloud-app || exit 0
+MOUNT_AMIGOS="${MOUNT_AMIGOS:-Mis archivos}"            # nombre del almacenamiento externo por usuario ($user)
+ADMIN_PATH="${ADMIN_PATH:-Server_backup/usuarios}"      # dónde ve el admin las carpetas de todos
 OCC="docker exec -u www-data nextcloud-app php occ"
-USERS=$($OCC group:list --output=json 2>/dev/null \
-  | python3 -c "import json,sys; d=json.load(sys.stdin); print('\n'.join(set(d.get('amigos',[])+d.get('admin',[]))))" 2>/dev/null)
-for u in $USERS; do
-  case "$u" in *[!a-zA-Z0-9._@-]*) continue;; esac
-  $OCC files:scan "$u" >/dev/null 2>&1
-done
+GROUPS_JSON=$($OCC group:list --output=json 2>/dev/null)
+list() { echo "$GROUPS_JSON" | python3 -c "import json,sys; print('\n'.join(json.load(sys.stdin).get('$1',[])))" 2>/dev/null; }
+ok() { case "$1" in *[!a-zA-Z0-9._@-]*|"") return 1;; esac; }
+for u in $(list amigos); do ok "$u" && $OCC files:scan --path="$u/files/$MOUNT_AMIGOS" >/dev/null 2>&1; done
+for a in $(list admin);  do ok "$a" && $OCC files:scan --path="$a/files/$ADMIN_PATH"  >/dev/null 2>&1; done
+exit 0

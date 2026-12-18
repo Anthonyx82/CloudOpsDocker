@@ -11,7 +11,9 @@ Es lo que corre en `https://drive.web82.es`. El artículo con todas las explicac
 
 - **Tus datos en tu casa**, con interfaz web tipo Google Drive y apps de escritorio y móvil.
 - **Sin duplicar archivos:** el disco de otro servidor se monta por NFS y Nextcloud lo muestra como almacenamiento externo.
-  Los datos propios de Nextcloud (usuarios, configuración, base de datos) son pocos MB.
+  Lo que sí ocupa espacio en el servidor del Drive son los datos propios de Nextcloud: la base de datos crece con el
+  índice de archivos (≈1,3 GB con millón y medio de archivos indexados), y `data/` guarda miniaturas, papelera y subidas
+  en curso. Cuenta con unos pocos GB, no con los cientos que tengan tus archivos.
 - **Multiusuario:** cada amigo se registra con su correo, tú lo apruebas y tiene su carpeta (`usuarios/<nombre>/`).
   Tú, como admin, ves todas; ellos solo la suya.
 - **Alta disponibilidad barata:** si el servidor principal cae, uno de reserva levanta el Drive con los usuarios y la
@@ -78,6 +80,21 @@ SMTP_HOST=mail.tudominio.com SMTP_USER=drive@tudominio.com SMTP_PASSWORD='…' M
 
 Con eso funcionan «¿Has olvidado la contraseña?» y los correos de la app de registro.
 
+## Tareas de fondo (cron del sistema)
+
+Por defecto Nextcloud ejecuta sus tareas de fondo («modo AJAX») solo cuando alguien navega por la web. Entre ellas está la
+**limpieza de subidas troceadas a medias**: si nunca corre, cada subida fallida deja sus trozos en `data/<usuario>/uploads`
+(a mí me acumularon 3,4 GB). Pásalo al cron del sistema:
+
+```bash
+$OCC background:cron
+sudo install -m 755 scripts/nextcloud-cron /usr/local/sbin/
+echo '*/5 * * * * root /usr/local/sbin/nextcloud-cron >/dev/null 2>&1' | sudo tee /etc/cron.d/nextcloud-cron
+```
+
+Los registros binarios de MariaDB (`--log-bin`, recomendados por Nextcloud) **no caducan por defecto en 11.4**: el compose
+fija `--binlog-expire-logs-seconds=86400`. La alta disponibilidad de este repo va por volcado, no por binlog.
+
 ## Registro con aprobación y dominios permitidos
 
 Instala la app **registration** y limita los dominios. La comparación es por **igualdad exacta** del dominio del
@@ -129,7 +146,9 @@ $OCC files_external:applicable --add-group=amigos 3
 ```
 
 Nextcloud no crea el directorio si no existe, así que `scripts/nextcloud-mkuserdirs` (cron cada 5 min) lo crea para cada
-miembro de `amigos`, y `scripts/nextcloud-scan-amigos` reescanea las vistas para que lo que sube uno aparezca al otro.
+miembro de `amigos`, y `scripts/nextcloud-scan-amigos` (cron cada 5 min) reescanea **solo esas carpetas** (la de cada amigo
+y `Server_backup/usuarios` del admin) para que lo que sube uno aparezca en la vista del otro. No reescanees todo el
+almacenamiento del admin: con cientos de GB por NFS tarda decenas de minutos y llena la base de datos.
 
 ## Subidas grandes (vídeos de cámara, carpetas enormes)
 
